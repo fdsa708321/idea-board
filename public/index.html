@@ -651,6 +651,9 @@
 
       let serverConnected = false;
       let isSyncingFromServer = false;
+      let isPushingToServer = false;
+      let pendingPush = false;
+      let lastLocalEditAt = 0;
 
       function canUseRelativeApi() {
         try {
@@ -680,8 +683,20 @@
         }
       }
 
+      function isEditingModalOpen() {
+        const formOpen = !document.getElementById('modal-form').classList.contains('hidden');
+        const mmOpen = !document.getElementById('modal-mindmap').classList.contains('hidden');
+        const syncOpen = !document.getElementById('modal-sync').classList.contains('hidden');
+        return formOpen || mmOpen || syncOpen;
+      }
+
       async function pushStateToServer() {
         if (!serverConnected || isSyncingFromServer) return;
+        if (isPushingToServer) {
+          pendingPush = true;
+          return;
+        }
+        isPushingToServer = true;
         try {
           await fetch('/api/board', {
             method: 'PUT',
@@ -689,6 +704,13 @@
             body: JSON.stringify({ names: state.names, cards: state.cards })
           });
         } catch (e) { /* keep local state on transient error */ }
+        finally {
+          isPushingToServer = false;
+          if (pendingPush) {
+            pendingPush = false;
+            pushStateToServer();
+          }
+        }
       }
 
       async function pullStateFromServer(initial = false) {
@@ -696,11 +718,17 @@
           updateServerBadge(false);
           return;
         }
+        if (!initial && (isPushingToServer || isEditingModalOpen() || Date.now() - lastLocalEditAt < 5000)) {
+          return;
+        }
         try {
           const res = await fetch('/api/board', { cache: 'no-store' });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const data = await res.json();
           updateServerBadge(true);
+          if (!initial && (isPushingToServer || Date.now() - lastLocalEditAt < 5000)) {
+            return;
+          }
           if (data && Array.isArray(data.cards)) {
             const incomingSig = JSON.stringify({ names: data.names, cards: data.cards });
             const currentSig = JSON.stringify({ names: state.names, cards: state.cards });
@@ -730,6 +758,7 @@
       }
 
       function saveState() {
+        lastLocalEditAt = Date.now();
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (e) { /* ignore storage errors */ }
