@@ -1,0 +1,12 @@
+{
+  "name": "idea-board-server",
+  "version": "1.0.0",
+  "description": "친구와 함께 쓰는 아이디어 · 실행 · 한계 실시간 공유 보드 서버",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
