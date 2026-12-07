@@ -362,6 +362,29 @@
       </div>
 
       <div class="p-5 space-y-5 max-h-[80vh] overflow-y-auto">
+        <!-- Storage & Diagnostics -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">저장 상태 · 용량 확인</h4>
+            <span id="diag-sync-status" class="text-[11px] font-semibold text-slate-600">확인 중...</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-white border border-slate-200 rounded-lg px-3 py-2">
+              <div class="text-[11px] text-slate-400">서버 보드 전체 용량</div>
+              <div id="diag-server-size" class="font-bold text-slate-800 mt-0.5">-</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-lg px-3 py-2">
+              <div class="text-[11px] text-slate-400">브라우저 캐시 (최대 5MB)</div>
+              <div id="diag-local-size" class="font-bold text-slate-800 mt-0.5">-</div>
+            </div>
+          </div>
+          <div id="diag-error-box" class="hidden text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 break-all"></div>
+          <div>
+            <div class="text-[11px] font-semibold text-slate-500 mb-1">카드별 용량 (큰 순서)</div>
+            <div id="diag-card-list" class="max-h-32 overflow-y-auto space-y-1 text-xs"></div>
+          </div>
+        </div>
+
         <!-- Nickname settings -->
         <div class="space-y-2">
           <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">작성자 이름 설정</h4>
@@ -612,6 +635,7 @@
       let activeDetailHtmlIndex = 0;
 
       function getCardHtmlFiles(card) {
+        if (!card) return [];
         if (Array.isArray(card.htmlFiles) && card.htmlFiles.length > 0) {
           return card.htmlFiles;
         }
@@ -619,6 +643,25 @@
           return [{ name: card.htmlFilename || 'index.html', code: card.htmlCode }];
         }
         return [];
+      }
+
+      function getCardHtmlMeta(card) {
+        if (!card) return [];
+        const files = getCardHtmlFiles(card);
+        if (files.length > 0) {
+          return files.map((f) => ({ name: f.name, bytes: (f.code || '').length }));
+        }
+        if (Array.isArray(card.htmlFilenames) && card.htmlFilenames.length > 0) {
+          return card.htmlFilenames;
+        }
+        return [];
+      }
+
+      function formatBytes(bytes) {
+        const b = Number(bytes || 0);
+        if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(2) + ' MB';
+        if (b >= 1024) return (b / 1024).toFixed(1) + ' KB';
+        return b + ' B';
       }
       let currentCodeView = false;
       let draggedCardId = null;
@@ -652,8 +695,10 @@
       let serverConnected = false;
       let isSyncingFromServer = false;
       let isPushingToServer = false;
-      let pendingPush = false;
       let lastLocalEditAt = 0;
+      let lastSyncError = '';
+      let lastSyncOkAt = '';
+      const unsavedCardIds = new Set();
 
       function canUseRelativeApi() {
         try {
@@ -674,12 +719,93 @@
         serverConnected = connected;
         const badge = document.getElementById('server-status-badge');
         if (!badge) return;
-        if (connected) {
+        if (connected && lastSyncError) {
+          badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+          badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span><span>저장 오류 확인</span>';
+        } else if (connected) {
           badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
           badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>서버 실시간 동기화</span>';
         } else {
           badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200';
           badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>로컬 모드</span>';
+        }
+      }
+
+      function renderStorageStats() {
+        const statusEl = document.getElementById('diag-sync-status');
+        const serverEl = document.getElementById('diag-server-size');
+        const localEl = document.getElementById('diag-local-size');
+        const errEl = document.getElementById('diag-error-box');
+        const listEl = document.getElementById('diag-card-list');
+        if (!statusEl) return;
+
+        if (!serverConnected) {
+          statusEl.textContent = '로컬 모드 (서버 미연결)';
+          statusEl.className = 'text-[11px] font-semibold text-amber-600';
+        } else if (lastSyncError) {
+          statusEl.textContent = '저장 오류 발생';
+          statusEl.className = 'text-[11px] font-semibold text-rose-600';
+        } else {
+          statusEl.textContent = lastSyncOkAt ? `정상 저장됨 (${lastSyncOkAt})` : '연결됨';
+          statusEl.className = 'text-[11px] font-semibold text-emerald-600';
+        }
+
+        if (lastSyncError) {
+          errEl.textContent = lastSyncError;
+          errEl.classList.remove('hidden');
+        } else {
+          errEl.classList.add('hidden');
+        }
+
+        let totalBytes = 0;
+        const rows = state.cards.map((c) => {
+          const metaCopy = { ...c };
+          delete metaCopy.htmlFiles;
+          delete metaCopy.htmlCode;
+          const metaBytes = new Blob([JSON.stringify(metaCopy)]).size;
+          const htmlBytes = Number(c.htmlBytes || 0) || getCardHtmlMeta(c).reduce((acc, f) => acc + Number(f.bytes || 0), 0);
+          const total = metaBytes + htmlBytes;
+          totalBytes += total;
+          return { title: c.title || '(제목 없음)', total, htmlBytes };
+        }).sort((a, b) => b.total - a.total);
+
+        serverEl.textContent = `${formatBytes(totalBytes)} (${state.cards.length}개)`;
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY) || '';
+          localEl.textContent = formatBytes(raw.length);
+        } catch (e) {
+          localEl.textContent = '확인 불가';
+        }
+
+        listEl.innerHTML = '';
+        if (rows.length === 0) {
+          listEl.innerHTML = '<div class="text-slate-400">저장된 카드가 없습니다.</div>';
+          return;
+        }
+        rows.forEach((r, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-md px-2.5 py-1';
+          row.innerHTML = `<span class="truncate text-slate-700">${idx + 1}. ${escapeHtml(r.title)}</span><span class="shrink-0 font-mono text-[11px] ${r.total > 1024 * 1024 ? 'text-amber-600 font-bold' : 'text-slate-500'}">${formatBytes(r.total)}</span>`;
+          listEl.appendChild(row);
+        });
+      }
+
+      function saveLocalCache() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          try {
+            const lightState = {
+              ...state,
+              cards: state.cards.map((c) => {
+                const copy = { ...c };
+                delete copy.htmlFiles;
+                delete copy.htmlCode;
+                return copy;
+              })
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(lightState));
+          } catch (e2) { /* ignore */ }
         }
       }
 
@@ -690,26 +816,127 @@
         return formOpen || mmOpen || syncOpen;
       }
 
-      async function pushStateToServer() {
-        if (!serverConnected || isSyncingFromServer) return;
-        if (isPushingToServer) {
-          pendingPush = true;
-          return;
+      async function ensureCardHtmlLoaded(card) {
+        if (!card || card.attachType !== 'html') return [];
+        const localFiles = getCardHtmlFiles(card);
+        if (localFiles.length > 0) return localFiles;
+        if (!serverConnected || !card.hasRemoteHtml) return [];
+        try {
+          const res = await fetch(`/api/cards/${encodeURIComponent(card.id)}/html`, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          if (Array.isArray(json.htmlFiles) && json.htmlFiles.length > 0) {
+            card.htmlFiles = json.htmlFiles;
+            return card.htmlFiles;
+          }
+        } catch (err) {
+          showToast(`HTML 불러오기 실패: ${err.message}`);
         }
+        return [];
+      }
+
+      async function saveCardToServer(card, includeHtml = false) {
+        if (!card || !serverConnected || isSyncingFromServer) return;
+        isPushingToServer = true;
+        unsavedCardIds.add(card.id);
+        try {
+          const sortOrder = Math.max(0, state.cards.findIndex((c) => c.id === card.id));
+          const cardPayload = { ...card };
+          if (!includeHtml) {
+            delete cardPayload.htmlFiles;
+            delete cardPayload.htmlCode;
+          } else {
+            delete cardPayload.htmlCode;
+          }
+          const res = await fetch(`/api/cards/${encodeURIComponent(card.id)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ card: cardPayload, includeHtml, sortOrder })
+          });
+          if (!res.ok) {
+            let errMsg = `HTTP ${res.status}`;
+            try {
+              const errJson = await res.json();
+              if (errJson && errJson.error) errMsg = errJson.error;
+            } catch (e) {}
+            throw new Error(errMsg);
+          }
+          unsavedCardIds.delete(card.id);
+          lastSyncError = '';
+          const d = new Date();
+          lastSyncOkAt = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+          updateServerBadge(true);
+        } catch (err) {
+          lastSyncError = `카드 저장 실패 (${card.title}): ${err.message}`;
+          updateServerBadge(true);
+          showToast(`서버 저장 실패: ${err.message}`);
+        } finally {
+          isPushingToServer = false;
+        }
+      }
+
+      async function deleteCardFromServer(cardId) {
+        if (!cardId || !serverConnected || isSyncingFromServer) return;
         isPushingToServer = true;
         try {
-          await fetch('/api/board', {
+          const res = await fetch(`/api/cards/${encodeURIComponent(cardId)}`, { method: 'DELETE' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          unsavedCardIds.delete(cardId);
+          lastSyncError = '';
+          updateServerBadge(true);
+        } catch (err) {
+          lastSyncError = `카드 삭제 실패: ${err.message}`;
+          updateServerBadge(true);
+          showToast(`서버 삭제 실패: ${err.message}`);
+        } finally {
+          isPushingToServer = false;
+        }
+      }
+
+      async function saveMetaToServer() {
+        if (!serverConnected || isSyncingFromServer) return;
+        try {
+          const res = await fetch('/api/meta', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ names: state.names })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          lastSyncError = '';
+          updateServerBadge(true);
+        } catch (err) {
+          lastSyncError = `이름 저장 실패: ${err.message}`;
+          updateServerBadge(true);
+          showToast(`이름 저장 실패: ${err.message}`);
+        }
+      }
+
+      async function pushFullBoardToServer() {
+        if (!serverConnected || isSyncingFromServer) return;
+        isPushingToServer = true;
+        try {
+          const res = await fetch('/api/board', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ names: state.names, cards: state.cards })
           });
-        } catch (e) { /* keep local state on transient error */ }
-        finally {
-          isPushingToServer = false;
-          if (pendingPush) {
-            pendingPush = false;
-            pushStateToServer();
+          if (!res.ok) {
+            let errMsg = `HTTP ${res.status}`;
+            try {
+              const errJson = await res.json();
+              if (errJson && errJson.error) errMsg = errJson.error;
+            } catch (e) {}
+            throw new Error(errMsg);
           }
+          unsavedCardIds.clear();
+          lastSyncError = '';
+          updateServerBadge(true);
+        } catch (err) {
+          lastSyncError = `전체 저장 실패: ${err.message}`;
+          updateServerBadge(true);
+          showToast(`서버 저장 실패: ${err.message}`);
+        } finally {
+          isPushingToServer = false;
         }
       }
 
@@ -723,20 +950,53 @@
         }
         try {
           const res = await fetch('/api/board', { cache: 'no-store' });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
+          if (!res.ok) {
+            let errMsg = `HTTP ${res.status}`;
+            try {
+              const errJson = await res.json();
+              if (errJson && errJson.error) errMsg = errJson.error;
+            } catch (e) {}
+            throw new Error(errMsg);
+          }
           const data = await res.json();
+          lastSyncError = '';
           updateServerBadge(true);
           if (!initial && (isPushingToServer || Date.now() - lastLocalEditAt < 5000)) {
             return;
           }
           if (data && Array.isArray(data.cards)) {
-            const incomingSig = JSON.stringify({ names: data.names, cards: data.cards });
-            const currentSig = JSON.stringify({ names: state.names, cards: state.cards });
+            const cachedHtmlById = new Map();
+            state.cards.forEach((c) => {
+              if (Array.isArray(c.htmlFiles) && c.htmlFiles.length > 0) {
+                cachedHtmlById.set(c.id, { htmlFiles: c.htmlFiles, htmlBytes: c.htmlBytes });
+              }
+            });
+
+            const mergedCards = data.cards.map((incoming) => {
+              if (unsavedCardIds.has(incoming.id)) {
+                return state.cards.find((c) => c.id === incoming.id) || incoming;
+              }
+              const cached = cachedHtmlById.get(incoming.id);
+              if (cached && cached.htmlBytes === incoming.htmlBytes) {
+                return { ...incoming, htmlFiles: cached.htmlFiles };
+              }
+              return incoming;
+            });
+
+            unsavedCardIds.forEach((id) => {
+              if (!mergedCards.some((c) => c.id === id)) {
+                const localCard = state.cards.find((c) => c.id === id);
+                if (localCard) mergedCards.unshift(localCard);
+              }
+            });
+
+            const incomingSig = JSON.stringify({ names: data.names, cards: mergedCards.map((c) => ({ ...c, htmlFiles: undefined })) });
+            const currentSig = JSON.stringify({ names: state.names, cards: state.cards.map((c) => ({ ...c, htmlFiles: undefined })) });
             if (incomingSig !== currentSig) {
               isSyncingFromServer = true;
               if (data.names) state.names = data.names;
-              state.cards = data.cards;
-              try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+              state.cards = mergedCards;
+              saveLocalCache();
               renderHeader();
               renderBoard();
               if (activeDetailCardId) {
@@ -749,20 +1009,31 @@
               if (activeMindmapCardId) renderMindmap();
               isSyncingFromServer = false;
             }
-          } else if (initial) {
-            await pushStateToServer();
+          } else if (initial && state.cards.length > 0) {
+            await pushFullBoardToServer();
           }
         } catch (e) {
-          if (initial) updateServerBadge(false);
+          if (initial) {
+            lastSyncError = `서버 연결/불러오기 오류: ${e.message}`;
+            updateServerBadge(false);
+          }
         }
       }
 
-      function saveState() {
+      function saveState(opts = {}) {
         lastLocalEditAt = Date.now();
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (e) { /* ignore storage errors */ }
-        pushStateToServer();
+        saveLocalCache();
+        if (opts.localOnly) return;
+        if (opts.deleteCardId) {
+          deleteCardFromServer(opts.deleteCardId);
+        } else if (opts.metaOnly) {
+          saveMetaToServer();
+        } else if (opts.cardId) {
+          const card = state.cards.find((c) => c.id === opts.cardId);
+          if (card) saveCardToServer(card, Boolean(opts.includeHtml));
+        } else {
+          pushFullBoardToServer();
+        }
       }
 
       function nowStamp() {
@@ -845,11 +1116,11 @@
           : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-700"><span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>${escapeHtml(getAuthorName('friend'))}</span>`;
 
         let attachBadge = '';
-        const htmlFiles = card.attachType === 'html' ? getCardHtmlFiles(card) : [];
-        if (card.attachType === 'html' && htmlFiles.length > 0) {
-          const fname = htmlFiles.length > 1
-            ? `${htmlFiles[0].name} 외 ${htmlFiles.length - 1}개`
-            : htmlFiles[0].name;
+        const htmlMeta = card.attachType === 'html' ? getCardHtmlMeta(card) : [];
+        if (card.attachType === 'html' && htmlMeta.length > 0) {
+          const fname = htmlMeta.length > 1
+            ? `${htmlMeta[0].name} 외 ${htmlMeta.length - 1}개`
+            : htmlMeta[0].name;
           attachBadge = `
             <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-violet-50 border border-violet-200/80 text-violet-800">
               <div class="flex items-center gap-1.5 min-w-0">
@@ -997,7 +1268,7 @@
         const card = state.cards.find((c) => c.id === cardId);
         if (!card || card.column === targetCol) return;
         card.column = targetCol;
-        saveState();
+        saveState({ cardId: card.id });
         renderBoard();
         showToast(`'${COL_META[targetCol].label}' 단계로 이동했습니다.`);
       }
@@ -1034,9 +1305,12 @@
         document.getElementById('attach-panel-html').classList.toggle('hidden', type !== 'html');
       }
 
-      function openFormModal(defaultCol = 'idea', editCardId = null) {
+      async function openFormModal(defaultCol = 'idea', editCardId = null) {
         const modal = document.getElementById('modal-form');
         const card = editCardId ? state.cards.find((c) => c.id === editCardId) : null;
+        if (card && card.attachType === 'html') {
+          await ensureCardHtmlLoaded(card);
+        }
 
         document.getElementById('modal-form-title').textContent = card ? '항목 수정하기' : '새 항목 만들기';
         document.getElementById('form-card-id').value = card ? card.id : '';
@@ -1068,10 +1342,17 @@
       }
 
       // Detail Modal Logic
-      function openDetailModal(cardId) {
+      async function openDetailModal(cardId) {
         const card = state.cards.find((c) => c.id === cardId);
         if (!card) return;
         activeDetailCardId = cardId;
+        if (card.attachType === 'html' && getCardHtmlFiles(card).length === 0 && card.hasRemoteHtml) {
+          const box = document.getElementById('detail-attachment-box');
+          const label = document.getElementById('detail-attach-label');
+          box.classList.remove('hidden');
+          label.textContent = 'HTML 불러오는 중...';
+          await ensureCardHtmlLoaded(card);
+        }
         currentCodeView = false;
 
         const meta = COL_META[card.column];
@@ -1378,6 +1659,7 @@
         document.getElementById('setting-me-name').value = getAuthorName('me');
         document.getElementById('setting-friend-name').value = getAuthorName('friend');
         document.getElementById('input-import-code').value = '';
+        renderStorageStats();
         const modal = document.getElementById('modal-sync');
         modal.classList.remove('hidden');
         modal.classList.add('flex');
@@ -1456,7 +1738,7 @@
       // Event Bindings
       document.getElementById('btn-user-me').addEventListener('click', () => {
         state.currentUser = 'me';
-        saveState();
+        saveState({ localOnly: true });
         renderHeader();
         if (activeDetailCardId) {
           const c = state.cards.find((x) => x.id === activeDetailCardId);
@@ -1466,7 +1748,7 @@
 
       document.getElementById('btn-user-friend').addEventListener('click', () => {
         state.currentUser = 'friend';
-        saveState();
+        saveState({ localOnly: true });
         renderHeader();
         if (activeDetailCardId) {
           const c = state.cards.find((x) => x.id === activeDetailCardId);
@@ -1477,7 +1759,7 @@
       document.querySelectorAll('.filter-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           state.filterAuthor = btn.dataset.filter;
-          saveState();
+          saveState({ localOnly: true });
           renderHeader();
           renderBoard();
         });
@@ -1576,11 +1858,12 @@
           }
         }
         const htmlFiles = currentAttachType === 'html' ? formHtmlFiles.map((f) => ({ ...f })) : [];
-        const htmlFilename = htmlFiles.length > 0 ? htmlFiles[0].name : '';
-        const htmlCode = htmlFiles.length > 0 ? htmlFiles[0].code : '';
+        const htmlFilenames = htmlFiles.map((f) => ({ name: f.name, bytes: (f.code || '').length }));
+        const htmlBytes = htmlFiles.reduce((acc, f) => acc + (f.code || '').length, 0);
 
         if (!title) return;
 
+        let savedCardId = editId;
         if (editId) {
           const card = state.cards.find((c) => c.id === editId);
           if (card) {
@@ -1591,13 +1874,17 @@
             card.attachType = currentAttachType;
             card.url = url;
             card.htmlFiles = htmlFiles;
-            card.htmlFilename = htmlFilename;
-            card.htmlCode = htmlCode;
+            card.htmlFilenames = htmlFilenames;
+            card.htmlBytes = htmlBytes;
+            card.hasRemoteHtml = htmlFiles.length > 0;
+            delete card.htmlCode;
+            delete card.htmlFilename;
           }
           showToast('항목을 수정했습니다.');
         } else {
+          savedCardId = 'card-' + Date.now();
           state.cards.unshift({
-            id: 'card-' + Date.now(),
+            id: savedCardId,
             column,
             author,
             title,
@@ -1605,15 +1892,16 @@
             attachType: currentAttachType,
             url,
             htmlFiles,
-            htmlFilename,
-            htmlCode,
+            htmlFilenames,
+            htmlBytes,
+            hasRemoteHtml: htmlFiles.length > 0,
             createdAt: nowStamp(),
             comments: []
           });
           showToast('새 항목을 추가했습니다.');
         }
 
-        saveState();
+        saveState({ cardId: savedCardId, includeHtml: true });
         renderBoard();
         closeFormModal();
         if (activeDetailCardId && editId === activeDetailCardId) {
@@ -1639,8 +1927,9 @@
 
       document.getElementById('btn-detail-delete').addEventListener('click', () => {
         if (!activeDetailCardId) return;
-        state.cards = state.cards.filter((c) => c.id !== activeDetailCardId);
-        saveState();
+        const deletedId = activeDetailCardId;
+        state.cards = state.cards.filter((c) => c.id !== deletedId);
+        saveState({ deleteCardId: deletedId });
         renderBoard();
         closeDetailModal();
         showToast('항목을 삭제했습니다.');
@@ -1662,7 +1951,7 @@
           createdAt: nowStamp()
         });
         input.value = '';
-        saveState();
+        saveState({ cardId: card.id });
         renderComments(card);
         renderBoard();
       });
@@ -1678,7 +1967,7 @@
         card.steps = card.steps || [];
         card.steps.push({ id: 's-' + Date.now(), text, done: false });
         input.value = '';
-        saveState();
+        saveState({ cardId: card.id });
         renderSteps(card);
         renderBoard();
       });
@@ -1691,7 +1980,7 @@
         const step = (card.steps || []).find((s) => s.id === chk.dataset.toggleStep);
         if (step) {
           step.done = chk.checked;
-          saveState();
+          saveState({ cardId: card.id });
           renderSteps(card);
           renderBoard();
         }
@@ -1703,7 +1992,7 @@
         const card = state.cards.find((c) => c.id === activeDetailCardId);
         if (!card) return;
         card.steps = (card.steps || []).filter((s) => s.id !== delBtn.dataset.delStep);
-        saveState();
+        saveState({ cardId: card.id });
         renderSteps(card);
         renderBoard();
       });
@@ -1714,7 +2003,7 @@
         const card = state.cards.find((c) => c.id === activeDetailCardId);
         if (!card) return;
         card.comments = (card.comments || []).filter((c) => c.id !== delBtn.dataset.delComment);
-        saveState();
+        saveState({ cardId: card.id });
         renderComments(card);
         renderBoard();
       });
@@ -1727,7 +2016,7 @@
         const me = document.getElementById('setting-me-name').value.trim() || '나';
         const friend = document.getElementById('setting-friend-name').value.trim() || '친구';
         state.names = { me, friend };
-        saveState();
+        saveState({ metaOnly: true });
         renderHeader();
         renderBoard();
         showToast('작성자 이름을 저장했습니다.');
@@ -1870,7 +2159,7 @@
         if (!card) return;
         if (!card.mindmap) {
           card.mindmap = buildDefaultMindmap(card);
-          saveState();
+          saveState({ cardId: card.id });
         }
 
         const svg = document.getElementById('mm-svg');
@@ -1974,7 +2263,7 @@
         activeMindmapCardId = cardId;
         if (!card.mindmap) {
           card.mindmap = buildDefaultMindmap(card);
-          saveState();
+          saveState({ cardId: card.id });
         }
         selectedMindmapNodeId = card.mindmap.id;
         mmZoom = 1;
@@ -2027,7 +2316,7 @@
         card.mindmap = buildDefaultMindmap(card);
         selectedMindmapNodeId = card.mindmap.id;
         document.getElementById('mm-node-input').value = card.mindmap.label;
-        saveState();
+        saveState({ cardId: card.id });
         renderMindmap();
         showToast('아이디어 내용으로 마인드맵을 재구성했습니다.');
       });
@@ -2047,7 +2336,7 @@
         const found = findNodeAndParent(card.mindmap, selectedMindmapNodeId);
         if (found) {
           found.node.label = val;
-          saveState();
+          saveState({ cardId: card.id });
           renderMindmap();
           showToast('노드 이름을 변경했습니다.');
         }
@@ -2067,7 +2356,7 @@
         found.node.children.push(newNode);
         selectedMindmapNodeId = newNode.id;
         document.getElementById('mm-node-input').value = newNode.label;
-        saveState();
+        saveState({ cardId: card.id });
         renderMindmap();
       });
 
@@ -2083,7 +2372,7 @@
           found.parent.children = found.parent.children.filter((c) => c.id !== selectedMindmapNodeId);
           selectedMindmapNodeId = found.parent.id;
           document.getElementById('mm-node-input').value = found.parent.label;
-          saveState();
+          saveState({ cardId: card.id });
           renderMindmap();
           showToast('노드를 삭제했습니다.');
         }
