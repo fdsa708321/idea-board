@@ -76,6 +76,15 @@
           </button>
         </div>
 
+        <!-- Weekly Checklist Button -->
+        <button type="button" id="btn-open-weekly" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 transition-colors">
+          <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+          </svg>
+          <span>주간 체크리스트</span>
+          <span id="weekly-btn-badge" class="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-200/80 text-amber-900">0/0</span>
+        </button>
+
         <!-- Share / Sync Button -->
         <button type="button" id="btn-open-sync" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors">
           <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -100,6 +109,7 @@
         <button type="button" data-filter="all" class="filter-btn px-3 py-1 rounded-full text-xs font-medium transition-colors">전체 보기</button>
         <button type="button" data-filter="me" class="filter-btn px-3 py-1 rounded-full text-xs font-medium transition-colors">내가 올린 글</button>
         <button type="button" data-filter="friend" class="filter-btn px-3 py-1 rounded-full text-xs font-medium transition-colors">친구가 올린 글</button>
+        <button type="button" data-filter="favorite" class="filter-btn px-3 py-1 rounded-full text-xs font-medium transition-colors">★ 즐겨찾기</button>
       </div>
 
       <div class="flex items-center gap-2 w-full sm:w-auto">
@@ -208,6 +218,7 @@
               <button type="button" data-attach-type="none" class="attach-type-btn px-2.5 py-1 text-xs font-medium rounded-md">없음</button>
               <button type="button" data-attach-type="url" class="attach-type-btn px-2.5 py-1 text-xs font-medium rounded-md">웹사이트 URL</button>
               <button type="button" data-attach-type="html" class="attach-type-btn px-2.5 py-1 text-xs font-medium rounded-md">HTML 파일/코드</button>
+              <button type="button" data-attach-type="both" class="attach-type-btn px-2.5 py-1 text-xs font-medium rounded-md">URL + HTML 둘 다</button>
             </div>
           </div>
 
@@ -254,6 +265,10 @@
           <span id="detail-date" class="text-xs text-slate-400 shrink-0"></span>
         </div>
         <div class="flex items-center gap-1.5">
+          <button type="button" id="btn-detail-favorite" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold border rounded-lg transition-colors" title="즐겨찾기 (우선순위 고정)">
+            <span id="detail-fav-star">☆</span>
+            <span>즐겨찾기</span>
+          </button>
           <!-- Move Stage Quick Buttons inside Detail -->
           <select id="detail-move-select" aria-label="단계 이동" class="px-2.5 py-1 text-xs font-semibold border border-slate-300 rounded-lg bg-white text-slate-700 outline-none cursor-pointer">
             <option value="idea">1. 아이디어로 이동</option>
@@ -297,6 +312,13 @@
               </div>
               <div class="flex items-center gap-1.5" id="detail-attach-actions"></div>
             </div>
+            <div id="detail-both-url-bar" class="hidden px-3.5 py-2 bg-sky-50/90 border-b border-sky-200 flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-1.5 min-w-0 text-sky-900">
+                <span class="font-bold shrink-0">웹사이트:</span>
+                <a id="detail-both-url-link" href="#" target="_blank" rel="noopener noreferrer" class="underline truncate hover:text-sky-700"></a>
+              </div>
+              <button type="button" id="btn-detail-toggle-url-preview" class="shrink-0 px-2 py-0.5 text-[11px] font-semibold bg-white border border-sky-300 text-sky-700 rounded hover:bg-sky-100">웹사이트 미리보기</button>
+            </div>
             <div id="detail-html-tabs" class="hidden px-3.5 py-2 bg-slate-100/80 border-b border-slate-200 flex flex-wrap items-center gap-1.5"></div>
             <div id="detail-preview-container" class="w-full h-80 sm:h-96 min-h-[260px] max-h-[75vh] resize-y overflow-hidden bg-white relative">
               <iframe id="detail-iframe" title="HTML 및 웹사이트 미리보기" class="w-full h-full border-0" sandbox="allow-scripts allow-forms allow-popups"></iframe>
@@ -321,8 +343,19 @@
           <div id="detail-comments-list" class="flex-1 space-y-2.5 overflow-y-auto max-h-72 lg:max-h-96 pr-1 mb-3"></div>
 
           <form id="comment-form" class="space-y-2 pt-2 border-t border-slate-200">
-            <textarea id="comment-input" rows="2" required placeholder="아이디어에 대한 피드백을 남겨보세요..." class="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none resize-none"></textarea>
-            <div class="flex justify-end">
+            <textarea id="comment-input" rows="2" placeholder="아이디어에 대한 피드백이나 사진을 남겨보세요..." class="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none resize-none"></textarea>
+            <div id="comment-image-preview-wrap" class="hidden relative inline-block">
+              <img id="comment-image-preview" alt="첨부 사진 미리보기" class="max-h-28 rounded-lg border border-slate-200 object-cover" />
+              <button type="button" id="btn-comment-image-clear" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-900 text-white text-xs flex items-center justify-center hover:bg-rose-600">×</button>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-300 rounded-lg cursor-pointer hover:bg-slate-100 transition-colors">
+                <svg class="w-3.5 h-3.5 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span>사진 첨부</span>
+                <input type="file" id="comment-image-input" accept="image/*" class="hidden" />
+              </label>
               <button type="submit" class="px-4 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors">댓글 달기</button>
             </div>
           </form>
@@ -441,6 +474,43 @@
     </div>
   </div>
 
+  <!-- Weekly Checklist Modal -->
+  <div id="modal-weekly" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-amber-50/70">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <span>주간 해야할 것 체크리스트</span>
+            <span id="weekly-modal-progress" class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900">0/0 완료</span>
+          </h3>
+          <p id="weekly-week-label" class="text-[11px] text-slate-500 mt-0.5"></p>
+        </div>
+        <button type="button" id="btn-close-weekly" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-amber-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div id="weekly-list" class="p-4 space-y-2 overflow-y-auto flex-1"></div>
+      <div class="p-4 border-t border-slate-200 bg-slate-50 space-y-2.5">
+        <form id="weekly-form" class="flex items-center gap-2">
+          <input type="text" id="weekly-input" required placeholder="이번 주에 꼭 해야 할 일을 적어보세요..." class="flex-1 px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none" />
+          <button type="submit" class="px-3.5 py-2 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg transition-colors shrink-0">추가</button>
+        </form>
+        <div class="flex items-center justify-between text-[11px] text-slate-500">
+          <span id="weekly-author-hint"></span>
+          <button type="button" id="btn-weekly-clear-done" class="text-rose-600 hover:underline font-medium">완료된 항목 비우기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox Modal -->
+  <div id="modal-image-lightbox" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/80 p-4">
+    <button type="button" id="btn-close-lightbox" class="absolute top-4 right-4 px-3 py-1.5 rounded-lg bg-white/90 text-slate-900 text-xs font-bold hover:bg-white">닫기 ✕</button>
+    <img id="lightbox-img" alt="확대 사진" class="max-w-full max-h-[88vh] rounded-xl shadow-2xl object-contain bg-white" />
+  </div>
+
   <!-- Mindmap Modal (Execution Cards) -->
   <div id="modal-mindmap" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-3 sm:p-5">
     <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl h-[88vh] flex flex-col overflow-hidden">
@@ -471,6 +541,11 @@
           <input type="text" id="mm-node-input" placeholder="노드를 클릭해 내용을 수정하거나 하위 가지를 추가하세요" class="flex-1 min-w-[180px] max-w-sm px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" />
           <button type="button" id="btn-mm-rename" class="px-3 py-1.5 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-lg transition-colors">이름 변경</button>
           <button type="button" id="btn-mm-add-child" class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors">+ 하위 가지 추가</button>
+          <label class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 bg-white border border-indigo-200 hover:bg-indigo-50 rounded-lg cursor-pointer transition-colors">
+            <span>사진 추가</span>
+            <input type="file" id="mm-node-image-input" accept="image/*" class="hidden" />
+          </label>
+          <button type="button" id="btn-mm-remove-image" class="hidden px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors">사진 제거</button>
           <button type="button" id="btn-mm-delete-node" class="px-3 py-1.5 text-xs font-semibold text-rose-600 bg-white border border-rose-200 hover:bg-rose-50 rounded-lg transition-colors">노드 삭제</button>
         </div>
         <span class="text-[11px] text-slate-400">빈 공간을 드래그해 이동 · 노드를 클릭해 편집</span>
@@ -558,6 +633,7 @@
         currentUser: 'me',
         names: { me: '나', friend: '친구' },
         filterAuthor: 'all',
+        weeklyTodos: [],
         searchQuery: '',
         cards: [
           {
@@ -813,11 +889,51 @@
         const formOpen = !document.getElementById('modal-form').classList.contains('hidden');
         const mmOpen = !document.getElementById('modal-mindmap').classList.contains('hidden');
         const syncOpen = !document.getElementById('modal-sync').classList.contains('hidden');
-        return formOpen || mmOpen || syncOpen;
+        const weeklyOpen = !document.getElementById('modal-weekly').classList.contains('hidden');
+        return formOpen || mmOpen || syncOpen || weeklyOpen;
+      }
+
+      function compressImageFileToDataUrl(file, maxW = 900, quality = 0.78) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('이미지를 읽을 수 없습니다.'));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('올바른 이미지 파일이 아닙니다.'));
+            img.onload = () => {
+              let w = img.naturalWidth || img.width;
+              let ht = img.naturalHeight || img.height;
+              if (w > maxW) {
+                ht = Math.round(ht * (maxW / w));
+                w = maxW;
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = ht;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, ht);
+              let dataUrl = canvas.toDataURL('image/webp', quality);
+              if (!dataUrl.startsWith('data:image/webp')) {
+                dataUrl = canvas.toDataURL('image/jpeg', quality);
+              }
+              resolve(dataUrl);
+            };
+            img.src = String(reader.result || '');
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function openImageLightbox(src) {
+        if (!src) return;
+        document.getElementById('lightbox-img').src = src;
+        const m = document.getElementById('modal-image-lightbox');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
       }
 
       async function ensureCardHtmlLoaded(card) {
-        if (!card || card.attachType !== 'html') return [];
+        if (!card || (card.attachType !== 'html' && card.attachType !== 'both')) return [];
         const localFiles = getCardHtmlFiles(card);
         if (localFiles.length > 0) return localFiles;
         if (!serverConnected || !card.hasRemoteHtml) return [];
@@ -899,15 +1015,18 @@
           const res = await fetch('/api/meta', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ names: state.names })
+            body: JSON.stringify({
+              names: state.names,
+              weeklyTodos: Array.isArray(state.weeklyTodos) ? state.weeklyTodos : []
+            })
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           lastSyncError = '';
           updateServerBadge(true);
         } catch (err) {
-          lastSyncError = `이름 저장 실패: ${err.message}`;
+          lastSyncError = `설정/체크리스트 저장 실패: ${err.message}`;
           updateServerBadge(true);
-          showToast(`이름 저장 실패: ${err.message}`);
+          showToast(`저장 실패: ${err.message}`);
         }
       }
 
@@ -990,11 +1109,13 @@
               }
             });
 
-            const incomingSig = JSON.stringify({ names: data.names, cards: mergedCards.map((c) => ({ ...c, htmlFiles: undefined })) });
-            const currentSig = JSON.stringify({ names: state.names, cards: state.cards.map((c) => ({ ...c, htmlFiles: undefined })) });
+            const incomingWeekly = Array.isArray(data.weeklyTodos) ? data.weeklyTodos : [];
+            const incomingSig = JSON.stringify({ names: data.names, weeklyTodos: incomingWeekly, cards: mergedCards.map((c) => ({ ...c, htmlFiles: undefined })) });
+            const currentSig = JSON.stringify({ names: state.names, weeklyTodos: state.weeklyTodos || [], cards: state.cards.map((c) => ({ ...c, htmlFiles: undefined })) });
             if (incomingSig !== currentSig) {
               isSyncingFromServer = true;
               if (data.names) state.names = data.names;
+              state.weeklyTodos = incomingWeekly;
               state.cards = mergedCards;
               saveLocalCache();
               renderHeader();
@@ -1088,12 +1209,23 @@
             ? 'filter-btn px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-white transition-colors'
             : 'filter-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors';
         });
+        updateWeeklyBadge();
+      }
+
+      function updateWeeklyBadge() {
+        const list = Array.isArray(state.weeklyTodos) ? state.weeklyTodos : [];
+        const done = list.filter((t) => t.done).length;
+        const badge = document.getElementById('weekly-btn-badge');
+        if (badge) badge.textContent = `${done}/${list.length}`;
+        const prog = document.getElementById('weekly-modal-progress');
+        if (prog) prog.textContent = `${done}/${list.length} 완료`;
       }
 
       function getFilteredCards() {
         const q = state.searchQuery.trim().toLowerCase();
         return state.cards.filter((card) => {
-          if (state.filterAuthor !== 'all' && card.author !== state.filterAuthor) return false;
+          if (state.filterAuthor === 'favorite' && !card.favorite) return false;
+          if (state.filterAuthor !== 'all' && state.filterAuthor !== 'favorite' && card.author !== state.filterAuthor) return false;
           if (!q) return true;
           const inTitle = (card.title || '').toLowerCase().includes(q);
           const inDesc = (card.description || '').toLowerCase().includes(q);
@@ -1115,13 +1247,15 @@
           ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700"><span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>${escapeHtml(getAuthorName('me'))}</span>`
           : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-700"><span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>${escapeHtml(getAuthorName('friend'))}</span>`;
 
-        let attachBadge = '';
-        const htmlMeta = card.attachType === 'html' ? getCardHtmlMeta(card) : [];
-        if (card.attachType === 'html' && htmlMeta.length > 0) {
+        let attachBadges = [];
+        const hasHtmlType = card.attachType === 'html' || card.attachType === 'both';
+        const hasUrlType = card.attachType === 'url' || card.attachType === 'both';
+        const htmlMeta = hasHtmlType ? getCardHtmlMeta(card) : [];
+        if (hasHtmlType && htmlMeta.length > 0) {
           const fname = htmlMeta.length > 1
             ? `${htmlMeta[0].name} 외 ${htmlMeta.length - 1}개`
             : htmlMeta[0].name;
-          attachBadge = `
+          attachBadges.push(`
             <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-violet-50 border border-violet-200/80 text-violet-800">
               <div class="flex items-center gap-1.5 min-w-0">
                 <svg class="w-3.5 h-3.5 shrink-0 text-violet-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -1130,11 +1264,12 @@
                 <span class="text-[11px] font-semibold truncate">${escapeHtml(fname)}</span>
               </div>
               <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-600 text-white shrink-0">미리보기</span>
-            </div>`;
-        } else if (card.attachType === 'url' && card.url) {
+            </div>`);
+        }
+        if (hasUrlType && card.url) {
           let host = card.url;
           try { host = new URL(card.url).hostname; } catch (e) {}
-          attachBadge = `
+          attachBadges.push(`
             <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-sky-50 border border-sky-200/80 text-sky-800">
               <div class="flex items-center gap-1.5 min-w-0">
                 <svg class="w-3.5 h-3.5 shrink-0 text-sky-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -1143,8 +1278,9 @@
                 <span class="text-[11px] font-semibold truncate">${escapeHtml(host)}</span>
               </div>
               <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-600 text-white shrink-0">웹사이트</span>
-            </div>`;
+            </div>`);
         }
+        const attachBadge = attachBadges.length > 0 ? `<div class="space-y-1.5">${attachBadges.join('')}</div>` : '';
 
         // Quick move buttons to other 2 columns
         const moveTargets = Object.keys(COL_META).filter((k) => k !== card.column);
@@ -1179,7 +1315,10 @@
 
         div.innerHTML = `
           <div class="flex items-center justify-between gap-2">
-            ${authorBadge}
+            <div class="flex items-center gap-1.5">
+              ${authorBadge}
+              <button type="button" class="toggle-fav-btn text-sm leading-none px-1 py-0.5 rounded hover:bg-amber-50 transition-colors ${card.favorite ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400'}" title="${card.favorite ? '즐겨찾기 해제' : '즐겨찾기 (우선순위 맨 위로)'}">${card.favorite ? '★' : '☆'}</button>
+            </div>
             <span class="text-[11px] text-slate-400">${escapeHtml(card.createdAt || '')}</span>
           </div>
           <div>
@@ -1214,8 +1353,17 @@
           document.querySelectorAll('[data-drop-col]').forEach((el) => el.classList.remove('drop-zone-active'));
         });
 
-        // Quick move, mindmap & card click
+        // Quick move, favorite, mindmap & card click
         div.addEventListener('click', (e) => {
+          const favBtn = e.target.closest('.toggle-fav-btn');
+          if (favBtn) {
+            e.stopPropagation();
+            card.favorite = !card.favorite;
+            saveState({ cardId: card.id });
+            renderBoard();
+            showToast(card.favorite ? '즐겨찾기(우선순위)에 고정했습니다.' : '즐겨찾기를 해제했습니다.');
+            return;
+          }
           const mmBtn = e.target.closest('.open-mindmap-btn');
           if (mmBtn) {
             e.stopPropagation();
@@ -1249,7 +1397,7 @@
         ['idea', 'execution', 'limitation'].forEach((col) => {
           const listEl = document.getElementById(`list-${col}`);
           const countEl = document.getElementById(`count-${col}`);
-          const colCards = filtered.filter((c) => c.column === col);
+          const colCards = filtered.filter((c) => c.column === col).sort((a, b) => Number(Boolean(b.favorite)) - Number(Boolean(a.favorite)));
           countEl.textContent = String(colCards.length);
           listEl.innerHTML = '';
 
@@ -1301,14 +1449,14 @@
             ? 'attach-type-btn px-2.5 py-1 text-xs font-semibold rounded-md bg-indigo-600 text-white'
             : 'attach-type-btn px-2.5 py-1 text-xs font-medium rounded-md text-slate-600 hover:bg-slate-100';
         });
-        document.getElementById('attach-panel-url').classList.toggle('hidden', type !== 'url');
-        document.getElementById('attach-panel-html').classList.toggle('hidden', type !== 'html');
+        document.getElementById('attach-panel-url').classList.toggle('hidden', type !== 'url' && type !== 'both');
+        document.getElementById('attach-panel-html').classList.toggle('hidden', type !== 'html' && type !== 'both');
       }
 
       async function openFormModal(defaultCol = 'idea', editCardId = null) {
         const modal = document.getElementById('modal-form');
         const card = editCardId ? state.cards.find((c) => c.id === editCardId) : null;
-        if (card && card.attachType === 'html') {
+        if (card && (card.attachType === 'html' || card.attachType === 'both')) {
           await ensureCardHtmlLoaded(card);
         }
 
@@ -1346,7 +1494,7 @@
         const card = state.cards.find((c) => c.id === cardId);
         if (!card) return;
         activeDetailCardId = cardId;
-        if (card.attachType === 'html' && getCardHtmlFiles(card).length === 0 && card.hasRemoteHtml) {
+        if ((card.attachType === 'html' || card.attachType === 'both') && getCardHtmlFiles(card).length === 0 && card.hasRemoteHtml) {
           const box = document.getElementById('detail-attachment-box');
           const label = document.getElementById('detail-attach-label');
           box.classList.remove('hidden');
@@ -1368,6 +1516,14 @@
 
         document.getElementById('detail-date').textContent = card.createdAt || '';
         document.getElementById('detail-move-select').value = card.column;
+        const favBtn = document.getElementById('btn-detail-favorite');
+        const favStar = document.getElementById('detail-fav-star');
+        if (favBtn && favStar) {
+          favStar.textContent = card.favorite ? '★' : '☆';
+          favBtn.className = card.favorite
+            ? 'inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold border border-amber-300 bg-amber-50 text-amber-700 rounded-lg transition-colors'
+            : 'inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold border border-slate-300 bg-white text-slate-600 rounded-lg hover:bg-slate-100 transition-colors';
+        }
         const detailMmBtn = document.getElementById('btn-detail-mindmap');
         detailMmBtn.classList.toggle('hidden', card.column !== 'execution');
         document.getElementById('detail-title').textContent = card.title;
@@ -1388,8 +1544,33 @@
         htmlTabsEl.classList.add('hidden');
         htmlTabsEl.innerHTML = '';
 
-        const detailHtmlFiles = card.attachType === 'html' ? getCardHtmlFiles(card) : [];
-        if (card.attachType === 'html' && detailHtmlFiles.length > 0) {
+        const bothUrlBar = document.getElementById('detail-both-url-bar');
+        const bothUrlLink = document.getElementById('detail-both-url-link');
+        const toggleUrlPreviewBtn = document.getElementById('btn-detail-toggle-url-preview');
+        bothUrlBar.classList.add('hidden');
+        const hasDetailHtml = card.attachType === 'html' || card.attachType === 'both';
+        const detailHtmlFiles = hasDetailHtml ? getCardHtmlFiles(card) : [];
+        if (card.attachType === 'both' && card.url) {
+          bothUrlBar.classList.remove('hidden');
+          bothUrlLink.href = card.url;
+          bothUrlLink.textContent = card.url;
+          let showingUrlInIframe = false;
+          toggleUrlPreviewBtn.textContent = '웹사이트 미리보기';
+          toggleUrlPreviewBtn.onclick = () => {
+            showingUrlInIframe = !showingUrlInIframe;
+            if (showingUrlInIframe) {
+              iframe.removeAttribute('srcdoc');
+              iframe.src = card.url;
+              toggleUrlPreviewBtn.textContent = 'HTML 미리보기로 돌아가기';
+            } else if (detailHtmlFiles.length > 0) {
+              const fileObj = detailHtmlFiles[activeDetailHtmlIndex] || detailHtmlFiles[0];
+              iframe.removeAttribute('src');
+              iframe.srcdoc = fileObj.code;
+              toggleUrlPreviewBtn.textContent = '웹사이트 미리보기';
+            }
+          };
+        }
+        if (hasDetailHtml && detailHtmlFiles.length > 0) {
           activeDetailHtmlIndex = 0;
           box.classList.remove('hidden');
 
@@ -1475,7 +1656,7 @@
           actions.appendChild(openTabBtn);
           actions.appendChild(toggleBtn);
           actions.appendChild(dlBtn);
-        } else if (card.attachType === 'url' && card.url) {
+        } else if ((card.attachType === 'url' || card.attachType === 'both') && card.url) {
           box.classList.remove('hidden');
           label.textContent = card.url;
           iframe.removeAttribute('srcdoc');
@@ -1551,7 +1732,8 @@
                 <button type="button" data-del-comment="${c.id}" class="del-comment-btn text-[10px] text-slate-400 hover:text-rose-600">삭제</button>
               </div>
             </div>
-            <p class="text-xs sm:text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">${escapeHtml(c.text)}</p>
+            ${c.text ? `<p class="text-xs sm:text-sm text-slate-700 whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(c.text)}</p>` : ''}
+            ${c.image ? `<img src="${c.image}" alt="댓글 첨부 사진" class="comment-attached-img mt-1.5 max-h-56 rounded-lg border border-slate-200 cursor-zoom-in object-contain bg-slate-50" />` : ''}
           `;
           list.appendChild(item);
         });
@@ -1583,11 +1765,11 @@
           const row = document.createElement('div');
           row.className = 'flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5';
           row.innerHTML = `
-            <label class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
-              <input type="checkbox" data-toggle-step="${s.id}" class="step-toggle w-3.5 h-3.5 accent-emerald-600 rounded cursor-pointer shrink-0" ${s.done ? 'checked' : ''} />
-              <span class="text-xs ${s.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'} truncate" title="${escapeHtml(s.text)}">${escapeHtml(s.text)}</span>
+            <label class="flex items-start gap-2 flex-1 min-w-0 cursor-pointer">
+              <input type="checkbox" data-toggle-step="${s.id}" class="step-toggle mt-0.5 w-3.5 h-3.5 accent-emerald-600 rounded cursor-pointer shrink-0" ${s.done ? 'checked' : ''} />
+              <span class="text-xs ${s.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'} whitespace-pre-wrap break-words leading-relaxed flex-1">${escapeHtml(s.text)}</span>
             </label>
-            <button type="button" data-del-step="${s.id}" class="step-del-btn text-[11px] text-slate-400 hover:text-rose-600 shrink-0 px-1">삭제</button>
+            <button type="button" data-del-step="${s.id}" class="step-del-btn text-[11px] text-slate-400 hover:text-rose-600 shrink-0 px-1 mt-0.5">삭제</button>
           `;
           list.appendChild(row);
         });
@@ -1604,7 +1786,7 @@
           const blobUrl = URL.createObjectURL(blob);
           window.open(blobUrl, '_blank', 'noopener,noreferrer');
           setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-        } else if (card.attachType === 'url' && card.url) {
+        } else if ((card.attachType === 'url' || card.attachType === 'both') && card.url) {
           window.open(card.url, '_blank', 'noopener,noreferrer');
         }
       }
@@ -1620,7 +1802,7 @@
           fsTitle.textContent = fileObj.name || card.title;
           fsIframe.removeAttribute('src');
           fsIframe.srcdoc = fileObj.code;
-        } else if (card.attachType === 'url' && card.url) {
+        } else if ((card.attachType === 'url' || card.attachType === 'both') && card.url) {
           fsTitle.textContent = card.url;
           fsIframe.removeAttribute('srcdoc');
           fsIframe.src = card.url;
@@ -1834,7 +2016,12 @@
             loaded++;
             if (loaded === files.length) {
               renderFormHtmlList();
-              showToast(`HTML 파일 ${files.length}개를 목록에 추가했습니다.`);
+              const totalBytes = formHtmlFiles.reduce((acc, item) => acc + (item.code || '').length, 0);
+              if (totalBytes > 4 * 1024 * 1024) {
+                showToast('주의: 4MB를 넘어 Vercel(4.5MB 제한)에서는 저장이 거절될 수 있습니다.');
+              } else {
+                showToast(`HTML 파일 ${files.length}개를 목록에 추가했습니다.`);
+              }
             }
           };
           reader.readAsText(file, 'utf-8');
@@ -1849,15 +2036,17 @@
         const author = document.getElementById('form-author').value;
         const title = document.getElementById('form-title').value.trim();
         const description = document.getElementById('form-desc').value.trim();
-        const url = currentAttachType === 'url' ? document.getElementById('form-url').value.trim() : '';
-        if (currentAttachType === 'html') {
+        const allowUrl = currentAttachType === 'url' || currentAttachType === 'both';
+        const allowHtml = currentAttachType === 'html' || currentAttachType === 'both';
+        const url = allowUrl ? document.getElementById('form-url').value.trim() : '';
+        if (allowHtml) {
           const pendingCode = document.getElementById('form-html-code').value;
           if (pendingCode.trim()) {
             const pendingName = document.getElementById('form-html-filename').value.trim() || `page_${formHtmlFiles.length + 1}.html`;
             formHtmlFiles.push({ name: pendingName, code: pendingCode });
           }
         }
-        const htmlFiles = currentAttachType === 'html' ? formHtmlFiles.map((f) => ({ ...f })) : [];
+        const htmlFiles = allowHtml ? formHtmlFiles.map((f) => ({ ...f })) : [];
         const htmlFilenames = htmlFiles.map((f) => ({ name: f.name, bytes: (f.code || '').length }));
         const htmlBytes = htmlFiles.reduce((acc, f) => acc + (f.code || '').length, 0);
 
@@ -1935,12 +2124,34 @@
         showToast('항목을 삭제했습니다.');
       });
 
+      let pendingCommentImage = '';
+      document.getElementById('comment-image-input').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          pendingCommentImage = await compressImageFileToDataUrl(file, 900, 0.78);
+          document.getElementById('comment-image-preview').src = pendingCommentImage;
+          document.getElementById('comment-image-preview-wrap').classList.remove('hidden');
+        } catch (err) {
+          showToast(err.message);
+        }
+        e.target.value = '';
+      });
+      document.getElementById('btn-comment-image-clear').addEventListener('click', () => {
+        pendingCommentImage = '';
+        document.getElementById('comment-image-preview').src = '';
+        document.getElementById('comment-image-preview-wrap').classList.add('hidden');
+      });
+
       document.getElementById('comment-form').addEventListener('submit', (e) => {
         e.preventDefault();
         if (!activeDetailCardId) return;
         const input = document.getElementById('comment-input');
         const text = input.value.trim();
-        if (!text) return;
+        if (!text && !pendingCommentImage) {
+          showToast('댓글 내용이나 사진을 입력해 주세요.');
+          return;
+        }
         const card = state.cards.find((c) => c.id === activeDetailCardId);
         if (!card) return;
         card.comments = card.comments || [];
@@ -1948,12 +2159,27 @@
           id: 'c-' + Date.now(),
           author: state.currentUser,
           text,
+          image: pendingCommentImage || undefined,
           createdAt: nowStamp()
         });
         input.value = '';
+        pendingCommentImage = '';
+        document.getElementById('comment-image-preview').src = '';
+        document.getElementById('comment-image-preview-wrap').classList.add('hidden');
         saveState({ cardId: card.id });
         renderComments(card);
         renderBoard();
+      });
+
+      document.getElementById('btn-detail-favorite').addEventListener('click', () => {
+        if (!activeDetailCardId) return;
+        const card = state.cards.find((c) => c.id === activeDetailCardId);
+        if (!card) return;
+        card.favorite = !card.favorite;
+        saveState({ cardId: card.id });
+        openDetailModal(card.id);
+        renderBoard();
+        showToast(card.favorite ? '즐겨찾기(우선순위)에 고정했습니다.' : '즐겨찾기를 해제했습니다.');
       });
 
       document.getElementById('step-form').addEventListener('submit', (e) => {
@@ -1998,6 +2224,11 @@
       });
 
       document.getElementById('detail-comments-list').addEventListener('click', (e) => {
+        const imgEl = e.target.closest('.comment-attached-img');
+        if (imgEl) {
+          openImageLightbox(imgEl.src);
+          return;
+        }
         const delBtn = e.target.closest('.del-comment-btn');
         if (!delBtn || !activeDetailCardId) return;
         const card = state.cards.find((c) => c.id === activeDetailCardId);
@@ -2086,7 +2317,7 @@
         const resourceChildren = [];
         if (card.attachType === 'html' && card.htmlFilename) {
           resourceChildren.push({ id: `mm-r-html-${Date.now()}`, label: `HTML: ${card.htmlFilename}`, children: [] });
-        } else if (card.attachType === 'url' && card.url) {
+        } else if ((card.attachType === 'url' || card.attachType === 'both') && card.url) {
           let host = card.url;
           try { host = new URL(card.url).hostname; } catch (e) {}
           resourceChildren.push({ id: `mm-r-url-${Date.now()}`, label: `웹: ${host}`, children: [] });
@@ -2127,27 +2358,63 @@
         const nodes = [];
         const links = [];
         const LEVEL_X = 230;
-        const LEAF_Y = 58;
-        let nextY = 0;
+        function wrapMindmapLines(text, maxChars = 13) {
+          const raw = String(text || '').split('\n');
+          const out = [];
+          raw.forEach((paragraph) => {
+            const p = paragraph.trim();
+            if (!p) return;
+            let current = '';
+            for (const ch of p) {
+              current += ch;
+              if (current.length >= maxChars) {
+                out.push(current);
+                current = '';
+              }
+            }
+            if (current) out.push(current);
+          });
+          return out.length > 0 ? out : [''];
+        }
+
+        let nextBottomY = 0;
 
         function measure(node, depth) {
+          const lines = wrapMindmapLines(node.label, 13);
+          const hasImg = Boolean(node.image);
+          const textBlockH = Math.max(1, lines.length) * 16 + 20;
+          const imgBlockH = hasImg ? 74 : 0;
+          const boxH = textBlockH + imgBlockH;
           const kids = node.children || [];
-          let y;
+          let centerY;
           if (kids.length === 0) {
-            y = nextY * LEAF_Y;
-            nextY++;
+            centerY = nextBottomY + boxH / 2;
+            nextBottomY += boxH + 20;
           } else {
-            const childYs = kids.map((k) => measure(k, depth + 1));
-            y = (childYs[0] + childYs[childYs.length - 1]) / 2;
+            const childCenters = kids.map((k) => measure(k, depth + 1));
+            centerY = (childCenters[0] + childCenters[childCenters.length - 1]) / 2;
+            const minBottom = centerY + boxH / 2 + 20;
+            if (minBottom > nextBottomY) nextBottomY = minBottom;
           }
           const x = depth * LEVEL_X;
-          const item = { id: node.id, label: node.label, depth, x, y };
+          const y = centerY - boxH / 2;
+          const item = {
+            id: node.id,
+            label: node.label,
+            lines,
+            image: node.image || '',
+            boxH,
+            centerY,
+            depth,
+            x,
+            y
+          };
           nodes.push(item);
           kids.forEach((k) => {
             const childItem = nodes.find((n) => n.id === k.id);
             if (childItem) links.push({ from: item, to: childItem });
           });
-          return y;
+          return centerY;
         }
 
         measure(root, 0);
@@ -2168,13 +2435,19 @@
         const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         g.setAttribute('transform', `translate(${mmPanX}, ${mmPanY}) scale(${mmZoom})`);
 
+        const selFound = findNodeAndParent(card.mindmap, selectedMindmapNodeId);
+        const rmImgBtn = document.getElementById('btn-mm-remove-image');
+        if (rmImgBtn) {
+          rmImgBtn.classList.toggle('hidden', !(selFound && selFound.node && selFound.node.image));
+        }
+
         // Draw curved links
         links.forEach(({ from, to }) => {
           const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-          const x1 = from.x + 156;
-          const y1 = from.y + 20;
+          const x1 = from.x + 176;
+          const y1 = from.centerY;
           const x2 = to.x;
-          const y2 = to.y + 20;
+          const y2 = to.centerY;
           const cx = (x1 + x2) / 2;
           path.setAttribute('d', `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`);
           path.setAttribute('fill', 'none');
@@ -2191,8 +2464,8 @@
           ng.style.cursor = 'pointer';
 
           const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-          rect.setAttribute('width', '156');
-          rect.setAttribute('height', '40');
+          rect.setAttribute('width', '176');
+          rect.setAttribute('height', String(n.boxH));
           rect.setAttribute('rx', '10');
 
           let fill = '#ffffff';
@@ -2216,20 +2489,44 @@
           rect.setAttribute('fill', fill);
           rect.setAttribute('stroke', stroke);
 
+          ng.appendChild(rect);
+
+          let textStartY = 22;
+          if (n.image) {
+            const imgEl = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+            imgEl.setAttribute('href', n.image);
+            imgEl.setAttribute('x', '10');
+            imgEl.setAttribute('y', '8');
+            imgEl.setAttribute('width', '156');
+            imgEl.setAttribute('height', '64');
+            imgEl.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+            imgEl.addEventListener('dblclick', (ev) => {
+              ev.stopPropagation();
+              openImageLightbox(n.image);
+            });
+            ng.appendChild(imgEl);
+            textStartY = 92;
+          }
+
           const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-          text.setAttribute('x', '78');
-          text.setAttribute('y', '24');
+          text.setAttribute('x', '88');
+          text.setAttribute('y', String(textStartY));
           text.setAttribute('text-anchor', 'middle');
           text.setAttribute('font-size', '12');
           text.setAttribute('font-weight', n.depth <= 1 ? '700' : '500');
           text.setAttribute('fill', textColor);
-          const displayLabel = n.label.length > 16 ? n.label.slice(0, 15) + '…' : n.label;
-          text.textContent = displayLabel;
+
+          n.lines.forEach((lineStr, li) => {
+            const tspan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+            tspan.setAttribute('x', '88');
+            if (li > 0) tspan.setAttribute('dy', '16');
+            tspan.textContent = lineStr;
+            text.appendChild(tspan);
+          });
 
           const titleEl = document.createElementNS('http://www.w3.org/2000/svg', 'title');
           titleEl.textContent = n.label;
 
-          ng.appendChild(rect);
           ng.appendChild(text);
           ng.appendChild(titleEl);
 
@@ -2399,9 +2696,148 @@
       renderHeader();
       renderBoard();
       setupDropZones();
+      // Weekly Checklist Modal Logic
+      function getWeekRangeLabel() {
+        const now = new Date();
+        const day = now.getDay();
+        const diffToMon = (day === 0 ? -6 : 1 - day);
+        const mon = new Date(now);
+        mon.setDate(now.getDate() + diffToMon);
+        const sun = new Date(mon);
+        sun.setDate(mon.getDate() + 6);
+        const fmt = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
+        return `${fmt(mon)} (월) ~ ${fmt(sun)} (일) · 팀 전체 공유`;
+      }
+
+      function renderWeeklyTodos() {
+        updateWeeklyBadge();
+        document.getElementById('weekly-week-label').textContent = getWeekRangeLabel();
+        document.getElementById('weekly-author-hint').textContent = `작성자: ${getAuthorName(state.currentUser)}`;
+        const listEl = document.getElementById('weekly-list');
+        const todos = Array.isArray(state.weeklyTodos) ? state.weeklyTodos : [];
+        listEl.innerHTML = '';
+        if (todos.length === 0) {
+          listEl.innerHTML = '<p class="text-xs text-slate-400 text-center py-8">이번 주 할 일이 아직 없습니다. 아래에서 추가해보세요!</p>';
+          return;
+        }
+        todos.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-start justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2';
+          row.innerHTML = `
+            <label class="flex items-start gap-2.5 flex-1 min-w-0 cursor-pointer">
+              <input type="checkbox" data-weekly-toggle="${item.id}" class="mt-0.5 w-4 h-4 accent-amber-600 rounded cursor-pointer shrink-0" ${item.done ? 'checked' : ''} />
+              <div class="flex-1 min-w-0">
+                <div class="text-xs sm:text-sm ${item.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'} whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(item.text)}</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(getAuthorName(item.author || 'me'))}</div>
+              </div>
+            </label>
+            <button type="button" data-weekly-del="${item.id}" class="text-[11px] text-slate-400 hover:text-rose-600 shrink-0 px-1 mt-0.5">삭제</button>
+          `;
+          listEl.appendChild(row);
+        });
+      }
+
+      document.getElementById('btn-open-weekly').addEventListener('click', () => {
+        renderWeeklyTodos();
+        const m = document.getElementById('modal-weekly');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      });
+      document.getElementById('btn-close-weekly').addEventListener('click', () => {
+        const m = document.getElementById('modal-weekly');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      });
+      document.getElementById('weekly-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('weekly-input');
+        const text = inp.value.trim();
+        if (!text) return;
+        state.weeklyTodos = Array.isArray(state.weeklyTodos) ? state.weeklyTodos : [];
+        state.weeklyTodos.push({
+          id: 'wt-' + Date.now(),
+          text,
+          author: state.currentUser,
+          done: false
+        });
+        inp.value = '';
+        saveState({ metaOnly: true });
+        renderWeeklyTodos();
+      });
+      document.getElementById('weekly-list').addEventListener('change', (e) => {
+        const chk = e.target.closest('[data-weekly-toggle]');
+        if (!chk) return;
+        const t = (state.weeklyTodos || []).find((x) => x.id === chk.dataset.weeklyToggle);
+        if (t) {
+          t.done = chk.checked;
+          saveState({ metaOnly: true });
+          renderWeeklyTodos();
+        }
+      });
+      document.getElementById('weekly-list').addEventListener('click', (e) => {
+        const del = e.target.closest('[data-weekly-del]');
+        if (!del) return;
+        state.weeklyTodos = (state.weeklyTodos || []).filter((x) => x.id !== del.dataset.weeklyDel);
+        saveState({ metaOnly: true });
+        renderWeeklyTodos();
+      });
+      document.getElementById('btn-weekly-clear-done').addEventListener('click', () => {
+        state.weeklyTodos = (state.weeklyTodos || []).filter((x) => !x.done);
+        saveState({ metaOnly: true });
+        renderWeeklyTodos();
+      });
+
+      // Mindmap Node Photo Attach & Remove
+      document.getElementById('mm-node-image-input').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !activeMindmapCardId) return;
+        const card = state.cards.find((c) => c.id === activeMindmapCardId);
+        if (!card || !card.mindmap) return;
+        const found = findNodeAndParent(card.mindmap, selectedMindmapNodeId);
+        if (!found) return;
+        try {
+          found.node.image = await compressImageFileToDataUrl(file, 720, 0.76);
+          saveState({ cardId: card.id });
+          renderMindmap();
+          showToast('노드에 사진을 추가했습니다. (더블클릭 시 크게 보기)');
+        } catch (err) {
+          showToast(err.message);
+        }
+        e.target.value = '';
+      });
+      document.getElementById('btn-mm-remove-image').addEventListener('click', () => {
+        if (!activeMindmapCardId) return;
+        const card = state.cards.find((c) => c.id === activeMindmapCardId);
+        if (!card || !card.mindmap) return;
+        const found = findNodeAndParent(card.mindmap, selectedMindmapNodeId);
+        if (!found) return;
+        delete found.node.image;
+        saveState({ cardId: card.id });
+        renderMindmap();
+        showToast('노드 사진을 제거했습니다.');
+      });
+
+      // Image Lightbox Close
+      document.getElementById('btn-close-lightbox').addEventListener('click', () => {
+        const m = document.getElementById('modal-image-lightbox');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      });
+      document.getElementById('modal-image-lightbox').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-image-lightbox') {
+          e.currentTarget.classList.add('hidden');
+          e.currentTarget.classList.remove('flex');
+        }
+      });
+
       pullStateFromServer(true);
       if (canUseRelativeApi()) {
-        setInterval(() => pullStateFromServer(false), 3000);
+        setInterval(() => {
+        if (!document.hidden) pullStateFromServer(false);
+      }, 30000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) pullStateFromServer(false);
+      });
       }
     })();
   </script>
