@@ -52,6 +52,7 @@ function splitCardPayload(card) {
     id: card.id,
     column: card.column || 'idea',
     author: card.author || 'me',
+    favorite: Boolean(card.favorite),
     title: card.title || '',
     description: card.description || '',
     attachType: card.attachType || 'none',
@@ -87,12 +88,22 @@ async function readMetaFromSupabase() {
   const res = await supabaseFetch('/rest/v1/idea_board?id=eq.meta&select=data');
   const rows = await res.json();
   if (Array.isArray(rows) && rows.length > 0 && rows[0].data) {
-    return rows[0].data;
+    return {
+      names: rows[0].data.names || { me: '나', friend: '친구' },
+      weeklyTodos: Array.isArray(rows[0].data.weeklyTodos) ? rows[0].data.weeklyTodos : []
+    };
   }
-  return { names: { me: '나', friend: '친구' } };
+  return { names: { me: '나', friend: '친구' }, weeklyTodos: [] };
 }
 
-async function writeMetaToSupabase(names) {
+async function writeMetaToSupabase(metaPatch) {
+  const current = await readMetaFromSupabase();
+  const nextMeta = {
+    names: metaPatch && metaPatch.names ? metaPatch.names : current.names,
+    weeklyTodos: Array.isArray(metaPatch && metaPatch.weeklyTodos)
+      ? metaPatch.weeklyTodos
+      : current.weeklyTodos
+  };
   await supabaseFetch('/rest/v1/idea_board', {
     method: 'POST',
     headers: {
@@ -101,7 +112,7 @@ async function writeMetaToSupabase(names) {
     },
     body: JSON.stringify({
       id: 'meta',
-      data: { names },
+      data: nextMeta,
       updated_at: new Date().toISOString()
     })
   });
@@ -233,10 +244,15 @@ app.get('/api/board', async (req, res) => {
         readCardsFromSupabase()
       ]);
       if (cards.length === 0) {
-        return res.json({ empty: true, names: meta.names || { me: '나', friend: '친구' } });
+        return res.json({
+          empty: true,
+          names: meta.names || { me: '나', friend: '친구' },
+          weeklyTodos: meta.weeklyTodos || []
+        });
       }
       return res.json({
         names: meta.names || { me: '나', friend: '친구' },
+        weeklyTodos: meta.weeklyTodos || [],
         cards
       });
     }
@@ -313,21 +329,24 @@ app.delete('/api/cards/:id', async (req, res) => {
 });
 
 app.put('/api/meta', async (req, res) => {
-  const { names } = req.body || {};
-  if (!names) return res.status(400).json({ error: 'names 객체가 필요합니다.' });
+  const { names, weeklyTodos } = req.body || {};
+  if (!names && !Array.isArray(weeklyTodos)) {
+    return res.status(400).json({ error: 'names 또는 weeklyTodos가 필요합니다.' });
+  }
   try {
     if (USE_SUPABASE) {
-      await writeMetaToSupabase(names);
+      await writeMetaToSupabase({ names, weeklyTodos });
     } else {
-      const board = readBoardFile() || { names, cards: [] };
-      board.names = names;
+      const board = readBoardFile() || { names: { me: '나', friend: '친구' }, weeklyTodos: [], cards: [] };
+      if (names) board.names = names;
+      if (Array.isArray(weeklyTodos)) board.weeklyTodos = weeklyTodos;
       board.updatedAt = new Date().toISOString();
       writeBoardFile(board);
     }
     res.json({ ok: true });
   } catch (err) {
     console.error('PUT /api/meta error:', err);
-    res.status(500).json({ error: err.message || '이름 저장 중 오류가 발생했습니다.' });
+    res.status(500).json({ error: err.message || '설정 저장 중 오류가 발생했습니다.' });
   }
 });
 
@@ -339,7 +358,7 @@ app.put('/api/board', async (req, res) => {
   }
   try {
     if (USE_SUPABASE) {
-      await writeMetaToSupabase(names || { me: '나', friend: '친구' });
+      await writeMetaToSupabase({ names: names || { me: '나', friend: '친구' }, weeklyTodos: req.body.weeklyTodos });
       for (let i = 0; i < cards.length; i++) {
         await upsertCardToSupabase(cards[i], true, i);
       }
@@ -357,6 +376,10 @@ app.put('/api/board', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`아이디어 보드 서버 실행 중 (http://localhost:${PORT}) | 저장소: ${USE_SUPABASE ? 'Supabase V2 (카드별 분리)' : '로컬 파일'}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`아이디어 보드 서버 실행 중 (http://localhost:${PORT}) | 저장소: ${USE_SUPABASE ? 'Supabase V2 (카드별 분리)' : '로컬 파일'}`);
+  });
+}
+
+module.exports = app;
